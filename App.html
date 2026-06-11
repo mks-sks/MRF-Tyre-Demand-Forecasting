@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MRF Tyre Demand Intelligence Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --amber:#EF9F27;--amber-light:#FAC775;--amber-dark:#BA7517;
+    --teal:#1D9E75;--blue:#378ADD;--coral:#D85A30;
+    --bg:#0d0f14;--bg2:#161921;--bg3:#1e2230;--bg4:#252a38;
+    --border:#2e3347;--border2:#3a4260;
+    --text:#e8eaf2;--text2:#9aa3bf;--text3:#6b748f;
+    --hist:#7f8fad;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;font-size:14px}
+  h1,h2,h3,h4{font-family:'Syne',sans-serif}
+
+  .shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+
+  .sidebar{background:var(--bg2);border-right:1px solid var(--border);padding:0;display:flex;flex-direction:column}
+  .logo-block{padding:24px 20px 20px;border-bottom:1px solid var(--border)}
+  .logo-pill{display:inline-flex;align-items:center;gap:8px;background:var(--amber);padding:6px 12px;border-radius:4px;margin-bottom:12px}
+  .logo-pill span{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;color:#1a0e00;letter-spacing:0.05em}
+  .logo-sub{font-size:11px;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;font-weight:500}
+  .logo-title{font-size:13px;color:var(--text2);margin-top:4px;line-height:1.4}
+
+  .sidebar-section{padding:16px 20px;border-bottom:1px solid var(--border)}
+  .sidebar-label{font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);font-weight:600;margin-bottom:10px}
+  .pill-group{display:flex;flex-direction:column;gap:4px}
+  .pill{display:block;padding:7px 12px;border-radius:6px;cursor:pointer;font-size:13px;color:var(--text2);transition:all 0.15s;border:1px solid transparent;background:transparent;text-align:left;width:100%;font-family:'DM Sans',sans-serif}
+  .pill:hover{background:var(--bg3);color:var(--text)}
+  .pill.active{background:var(--amber);color:#1a0e00;font-weight:500;border-color:var(--amber-dark)}
+  .pill.active-zone{background:var(--bg3);color:var(--amber);border-color:var(--amber-dark)}
+
+  .model-toggle{display:flex;flex-direction:column;gap:6px}
+  .model-row{display:flex;align-items:center;gap:8px;cursor:pointer;padding:5px 8px;border-radius:5px;transition:background 0.12s}
+  .model-row:hover{background:var(--bg3)}
+  .model-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+  .model-name{font-size:12px;color:var(--text2)}
+  .model-check{margin-left:auto;width:14px;height:14px;border-radius:3px;border:1px solid var(--border2);display:flex;align-items:center;justify-content:center}
+  .model-check.on{background:var(--amber);border-color:var(--amber)}
+  .model-check.on::after{content:'✓';font-size:9px;color:#1a0e00;font-weight:700}
+
+  .sidebar-stats{padding:16px 20px;margin-top:auto;border-top:1px solid var(--border)}
+  .stat-mini{margin-bottom:12px}
+  .stat-mini-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:2px}
+  .stat-mini-val{font-family:'DM Mono',monospace;font-size:16px;color:var(--amber);font-weight:500}
+
+  .main{background:var(--bg);overflow-y:auto}
+  .topbar{padding:20px 28px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .topbar-title{font-size:18px;font-weight:600;color:var(--text)}
+  .topbar-subtitle{font-size:12px;color:var(--text3);margin-top:2px}
+  .year-range{font-family:'DM Mono',monospace;font-size:11px;color:var(--amber);background:rgba(239,159,39,0.1);padding:4px 10px;border-radius:20px;border:1px solid rgba(239,159,39,0.25)}
+
+  .content{padding:20px 28px}
+
+  .metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+  .metric-card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:16px;position:relative;overflow:hidden}
+  .metric-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+  .metric-card.c-amber::before{background:var(--amber)}
+  .metric-card.c-teal::before{background:var(--teal)}
+  .metric-card.c-blue::before{background:var(--blue)}
+  .metric-card.c-coral::before{background:var(--coral)}
+  .mc-label{font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text3);margin-bottom:6px;font-weight:600}
+  .mc-val{font-family:'DM Mono',monospace;font-size:22px;font-weight:500;color:var(--text);line-height:1}
+  .mc-sub{font-size:11px;color:var(--text3);margin-top:4px}
+  .mc-badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:600;margin-top:5px}
+  .badge-up{background:rgba(29,158,117,0.15);color:#5DCAA5}
+  .badge-dn{background:rgba(216,90,48,0.15);color:#F0997B}
+
+  .chart-panel{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px}
+  .panel-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px}
+  .panel-title{font-size:14px;font-weight:600;color:var(--text);font-family:'Syne',sans-serif}
+  .panel-sub{font-size:11px;color:var(--text3);margin-top:2px}
+  .panel-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+  .leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+  .leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+  .leg-line{width:16px;height:2px;flex-shrink:0;border-top:2px dashed}
+
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  .zone-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+  .zone-badge{padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all 0.15s;text-align:center}
+  .zone-badge.active{border-color:var(--amber);background:rgba(239,159,39,0.08)}
+  .zone-badge-name{font-size:11px;font-weight:600;color:var(--text2);font-family:'Syne',sans-serif}
+  .zone-badge-val{font-family:'DM Mono',monospace;font-size:13px;color:var(--amber);margin-top:2px}
+
+  .forecast-note{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:rgba(239,159,39,0.08);border:1px solid rgba(239,159,39,0.2);border-radius:12px;font-size:10px;color:var(--amber-light);font-weight:500}
+  .forecast-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+  canvas{display:block}
+
+  select{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:5px 10px;border-radius:5px;font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer}
+  select:focus{outline:none;border-color:var(--amber)}
+
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+  .info-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px}
+  .info-title{font-size:14px;font-weight:600;color:var(--text);font-family:'Syne',sans-serif;margin-bottom:4px}
+  .info-sub{font-size:11px;color:var(--text3);margin-bottom:14px}
+  .facts-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .fact{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:10px}
+  .fact-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px}
+  .fact-value{font-family:'DM Mono',monospace;font-size:15px;color:var(--text)}
+  .eval-table{width:100%;border-collapse:collapse;font-size:12px}
+  .eval-table th,.eval-table td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right}
+  .eval-table th:first-child,.eval-table td:first-child{text-align:left}
+  .eval-table th{color:var(--text3);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;font-weight:600}
+  .eval-table td{color:var(--text2)}
+  .eval-table tr.best td{color:var(--text)}
+  .rank-badge{display:inline-block;background:rgba(29,158,117,0.14);color:#5DCAA5;border:1px solid rgba(29,158,117,0.25);border-radius:999px;padding:2px 8px;font-size:10px;margin-left:6px}
+  .method-note{font-size:11px;color:var(--text3);margin-top:10px;line-height:1.45}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="sidebar">
+    <div class="logo-block">
+      <div class="logo-pill"><span>MRF</span></div>
+      <div class="logo-sub">Demand Intelligence</div>
+      <div class="logo-title">Tyre Sales Forecasting<br>2016 – 2026</div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Zone</div>
+      <div class="pill-group" id="zone-pills">
+        <button class="pill active" data-zone="ALL">All Zones</button>
+        <button class="pill" data-zone="North_Hub">North Hub</button>
+        <button class="pill" data-zone="South_Hub">South Hub</button>
+        <button class="pill" data-zone="East_Hub">East Hub</button>
+        <button class="pill" data-zone="West_Hub">West Hub</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Tyre Type</div>
+      <div class="pill-group" id="tyre-pills">
+        <button class="pill active" data-tyre="ALL">All Types</button>
+        <button class="pill" data-tyre="Passenger_Car">Passenger Car</button>
+        <button class="pill" data-tyre="Commercial_Truck">Commercial Truck</button>
+        <button class="pill" data-tyre="Agricultural">Agricultural</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Forecast Models</div>
+      <div class="model-toggle">
+        <div class="model-row" data-model="prophet">
+          <div class="model-dot" style="background:#1D9E75"></div>
+          <span class="model-name">Prophet</span>
+          <div class="model-check on" id="chk-prophet"></div>
+        </div>
+        <div class="model-row" data-model="rf">
+          <div class="model-dot" style="background:#378ADD"></div>
+          <span class="model-name">Random Forest</span>
+          <div class="model-check on" id="chk-rf"></div>
+        </div>
+        <div class="model-row" data-model="xgb">
+          <div class="model-dot" style="background:#D85A30"></div>
+          <span class="model-name">XGBoost</span>
+          <div class="model-check on" id="chk-xgb"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-stats" id="sidebar-stats">
+      <div class="stat-mini">
+        <div class="stat-mini-label">Total Sales (2016–25)</div>
+        <div class="stat-mini-val" id="stat-total">—</div>
+      </div>
+      <div class="stat-mini">
+        <div class="stat-mini-label">Best Year</div>
+        <div class="stat-mini-val" id="stat-best">—</div>
+      </div>
+      <div class="stat-mini">
+        <div class="stat-mini-label">2025 Monthly Avg</div>
+        <div class="stat-mini-val" id="stat-avg">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="page-title">All Zones · All Tyre Types</div>
+        <div class="topbar-subtitle">Monthly demand analysis with 2026 multi-model forecast</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="forecast-note"><div class="forecast-dot"></div>2026 Forecast Active</div>
+        <span class="year-range">2016 – 2026</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="metrics-row">
+        <div class="metric-card c-amber">
+          <div class="mc-label">2026 Actual Sales</div>
+          <div class="mc-val" id="m-actual"></div>
+          <div class="mc-sub">Held-out generated data</div>
+          <div class="mc-badge badge-up" id="m-yoy">+0%</div>
+        </div>
+        <div class="metric-card c-teal">
+          <div class="mc-label">Prophet 2026 Forecast</div>
+          <div class="mc-val" id="m-prophet"></div>
+          <div class="mc-sub">Full year predicted</div>
+        </div>
+        <div class="metric-card c-blue">
+          <div class="mc-label">Random Forest 2026</div>
+          <div class="mc-val" id="m-rf"></div>
+          <div class="mc-sub">Full year predicted</div>
+        </div>
+        <div class="metric-card c-coral">
+          <div class="mc-label">XGBoost 2026</div>
+          <div class="mc-val" id="m-xgb"></div>
+          <div class="mc-sub">Full year predicted</div>
+        </div>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <div class="info-title">Dataset Overview</div>
+          <div class="info-sub">Synthetic tyre sales data used for forecasting</div>
+          <div class="facts-grid">
+            <div class="fact">
+              <div class="fact-label">Rows</div>
+              <div class="fact-value">48,216</div>
+            </div>
+            <div class="fact">
+              <div class="fact-label">Date Range</div>
+              <div class="fact-value">2016-2026</div>
+            </div>
+            <div class="fact">
+              <div class="fact-label">Segments</div>
+              <div class="fact-value">4 zones x 3 tyres</div>
+            </div>
+            <div class="fact">
+              <div class="fact-label">2026 Test Rows</div>
+              <div class="fact-value">4,380</div>
+            </div>
+          </div>
+          <div class="method-note">
+            Demand patterns include zone effects, tyre categories, price variation, promotions,
+            seasonality, long-term growth, and business-cycle noise.
+          </div>
+        </div>
+
+        <div class="info-card">
+          <div class="info-title">Model Evaluation</div>
+          <div class="info-sub">2026 forecast error against generated 2026 actual sales; lower is better</div>
+          <table class="eval-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>MAE</th>
+                <th>RMSE</th>
+                <th>MAPE</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Prophet</td>
+                <td>16.51</td>
+                <td>24.35</td>
+                <td>34.02%</td>
+              </tr>
+              <tr class="best">
+                <td>Random Forest <span class="rank-badge">Best MAE/RMSE</span></td>
+                <td>8.77</td>
+                <td>10.82</td>
+                <td>9.10%</td>
+              </tr>
+              <tr class="best">
+                <td>XGBoost <span class="rank-badge">Best MAPE</span></td>
+                <td>8.88</td>
+                <td>11.04</td>
+                <td>8.90%</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="method-note">
+            MAE and RMSE are measured in sales units per day-zone-tyre record.
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Monthly Sales Trend — 2016 to 2026</div>
+            <div class="panel-sub">2016-2025 history with held-out 2026 actuals and model forecasts</div>
+          </div>
+          <div class="panel-legend">
+            <div class="leg-item"><div class="leg-dot" style="background:#7f8fad"></div>Historical</div>
+            <div class="leg-item"><div class="leg-line" style="border-color:#EF9F27;border-style:solid"></div>2026 Actual</div>
+            <div class="leg-item"><div class="leg-line" style="border-color:#1D9E75;border-style:solid"></div>Prophet</div>
+            <div class="leg-item"><div class="leg-line" style="border-color:#378ADD;border-style:dashed"></div>Random Forest</div>
+            <div class="leg-item"><div class="leg-line" style="border-color:#D85A30;border-style:dotted;border-top-width:3px"></div>XGBoost</div>
+          </div>
+        </div>
+        <div style="position:relative;height:320px">
+          <canvas id="trendChart" role="img" aria-label="Monthly tyre sales trend from 2016 to 2026 with three model forecasts"></canvas>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="chart-panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Annual Sales by Year</div>
+              <div class="panel-sub">2016-2025 history and held-out 2026 actual total</div>
+            </div>
+          </div>
+          <div style="position:relative;height:260px">
+            <canvas id="annualChart" role="img" aria-label="Annual tyre sales bar chart 2016 to 2026"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">2026 Monthly Forecast — Model Comparison</div>
+              <div class="panel-sub">Held-out actual demand compared with three models</div>
+            </div>
+          </div>
+          <div style="position:relative;height:260px">
+            <canvas id="forecastChart" role="img" aria-label="2026 monthly forecast comparison across three models"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Tyre Type Split — Actual vs Forecast</div>
+            <div class="panel-sub">2025 actual, held-out 2026 actual, and average 2026 forecast</div>
+          </div>
+          <div>
+            <select id="zone-select-breakdown">
+              <option value="ALL">All Zones</option>
+              <option value="North_Hub">North Hub</option>
+              <option value="South_Hub">South Hub</option>
+              <option value="East_Hub">East Hub</option>
+              <option value="West_Hub">West Hub</option>
+            </select>
+          </div>
+        </div>
+        <div style="position:relative;height:220px">
+          <canvas id="splitChart" role="img" aria-label="Tyre type split comparison 2025 vs 2026 forecast"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = {"zones":["East_Hub","North_Hub","South_Hub","West_Hub"],"tyres":["Agricultural","Commercial_Truck","Passenger_Car"],"hist_months":["2016-01","2016-02","2016-03","2016-04","2016-05","2016-06","2016-07","2016-08","2016-09","2016-10","2016-11","2016-12","2017-01","2017-02","2017-03","2017-04","2017-05","2017-06","2017-07","2017-08","2017-09","2017-10","2017-11","2017-12","2018-01","2018-02","2018-03","2018-04","2018-05","2018-06","2018-07","2018-08","2018-09","2018-10","2018-11","2018-12","2019-01","2019-02","2019-03","2019-04","2019-05","2019-06","2019-07","2019-08","2019-09","2019-10","2019-11","2019-12","2020-01","2020-02","2020-03","2020-04","2020-05","2020-06","2020-07","2020-08","2020-09","2020-10","2020-11","2020-12","2021-01","2021-02","2021-03","2021-04","2021-05","2021-06","2021-07","2021-08","2021-09","2021-10","2021-11","2021-12","2022-01","2022-02","2022-03","2022-04","2022-05","2022-06","2022-07","2022-08","2022-09","2022-10","2022-11","2022-12","2023-01","2023-02","2023-03","2023-04","2023-05","2023-06","2023-07","2023-08","2023-09","2023-10","2023-11","2023-12","2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12","2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12"],"fore_months":["2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11","2026-12"],"hist":{"East_Hub||Agricultural":[347,294,4294,4163,357,315,346,331,4406,4525,373,371,346,318,4687,4480,351,334,376,364,4678,4841,369,394,411,350,5132,4810,383,386,381,408,4874,5056,395,397,384,359,4955,4947,394,373,395,386,4881,5159,394,424,411,382,5227,5266,398,417,419,415,5298,5389,435,440,417,389,5755,5464,453,413,465,455,5620,5883,431,466,474,420,5964,5784,471,447,481,460,5967,6118,473,467,517,441,6301,5985,484,480,485,475,6206,6460,480,516,486,441,6488,6289,498,501,504,521,6423,6883,509,537,531,469,6867,6695,533,518,567,555,6869,7107,574,576],"East_Hub||Commercial_Truck":[2076,1892,2017,1935,2073,2643,2675,2138,2081,2130,2110,2182,2201,1933,2221,2120,2214,2829,2965,2262,2210,2275,2152,2348,2323,2121,2432,2249,2443,3045,3133,2395,2298,2362,2351,2379,2432,2116,2344,2331,2417,2980,3228,2421,2310,2461,2403,2460,2511,2306,2469,2470,2505,3262,3353,2590,2504,2544,2570,2631,2651,2393,2707,2581,2752,3431,3581,2727,2660,2797,2815,2829,2870,2529,2819,2757,2863,3547,3788,2895,2800,2885,2812,2836,3025,2673,2977,2829,2928,3683,3782,2962,2941,3054,2841,2985,2998,2758,3070,2973,3153,4005,4026,3182,3022,3261,3081,3222,3236,2926,3246,3148,3382,4275,4391,3434,3236,3369,3343,3449],"East_Hub||Passenger_Car":[3377,3161,3327,3219,3450,3343,3355,3509,3441,6367,6187,6503,3603,3193,3644,3475,3629,3579,3740,3747,3610,6804,6439,6892,3818,3471,3974,3725,3987,3844,3957,3902,3799,7064,6950,7030,3995,3487,3862,3856,4004,3787,4068,4004,3797,7222,7086,7306,4113,3777,4080,4101,4112,4156,4240,4261,4101,7591,7609,7839,4331,3890,4456,4249,4514,4322,4532,4460,4367,8262,8379,8348,4749,4144,4620,4529,4724,4491,4803,4771,4617,8626,8348,8433,5008,4415,4889,4625,4784,4633,4758,4879,4832,9061,8483,8853,4919,4570,5070,4881,5145,5050,5058,5251,4974,9641,9176,9597,5339,4823,5312,5224,5591,5394,5534,5643,5336,9917,9932,10126],"North_Hub||Agricultural":[142,100,1661,1585,134,126,105,129,1679,1749,103,139,133,113,1803,1736,120,139,131,137,1820,1885,142,135,121,115,1991,1841,144,142,105,135,1878,1954,149,121,148,140,1918,1924,157,143,137,163,1916,2017,151,142,144,149,2054,2034,145,161,147,169,2074,2111,147,141,152,134,2249,2105,173,144,157,169,2183,2285,179,171,175,143,2291,2253,169,159,173,179,2308,2367,156,169,195,175,2432,2307,149,167,166,166,2411,2500,176,165,179,169,2511,2443,202,170,187,199,2492,2632,189,206,213,181,2658,2570,224,200,199,225,2646,2764,198,218],"North_Hub||Commercial_Truck":[2313,2189,2267,2197,2361,2973,3011,2418,2334,2412,2367,2450,2448,2200,2507,2355,2501,3173,3325,2551,2501,2571,2432,2641,2596,2366,2715,2564,2722,3395,3538,2671,2613,2668,2636,2671,2758,2394,2626,2653,2731,3360,3654,2719,2647,2746,2709,2783,2823,2595,2782,2815,2822,3679,3758,2907,2840,2867,2884,2962,2967,2676,3047,2898,3082,3849,4045,3056,2974,3136,3153,3182,3245,2830,3164,3088,3231,3997,4253,3231,3185,3251,3170,3227,3436,3037,3370,3193,3283,4160,4265,3363,3314,3436,3230,3356,3385,3097,3461,3331,3515,4487,4524,3593,3397,3678,3491,3670,3662,3306,3647,3544,3799,4827,4921,3858,3648,3794,3785,3856],"North_Hub||Passenger_Car":[6797,6317,6689,6411,6910,6691,6786,7062,6853,12723,12447,12995,7207,6401,7315,6951,7251,7158,7497,7469,7259,13573,12948,13855,7666,6970,7933,7490,8001,7647,7969,7823,7588,14162,13951,13996,8026,7055,7748,7703,7988,7522,8174,7969,7691,14522,14208,14574,8279,7560,8163,8206,8220,8271,8484,8503,8249,15182,15181,15634,8654,7793,8970,8516,9015,8670,9077,8969,8742,16470,16691,16765,9505,8277,9252,9081,9401,8977,9601,9561,9255,17260,16738,16952,10064,8768,9841,9291,9621,9311,9575,9790,9683,18141,16931,17698,9879,9142,10107,9757,10269,10103,10216,10480,9959,19286,18413,19207,10706,9626,10650,10463,11201,10841,11044,11314,10635,19988,19936,20324],"South_Hub||Agricultural":[84,98,1418,1360,88,89,88,110,1449,1515,115,114,103,86,1555,1487,109,110,120,117,1539,1621,117,123,135,98,1700,1586,132,129,113,120,1621,1659,115,111,132,103,1640,1628,106,123,121,119,1633,1715,105,115,124,104,1736,1755,125,119,129,153,1780,1807,135,131,137,123,1883,1814,144,151,141,129,1869,1969,119,154,151,115,1964,1943,148,166,146,159,1975,2036,125,128,161,136,2091,2024,154,138,148,151,2036,2149,143,160,174,133,2177,2087,149,153,154,166,2130,2294,157,178,152,151,2265,2237,197,154,195,187,2280,2382,179,197],"South_Hub||Commercial_Truck":[3869,3603,3799,3671,3955,4976,5046,4006,3921,4036,3929,4120,4124,3645,4168,3962,4199,5308,5574,4252,4102,4293,4077,4406,4381,3993,4522,4268,4549,5690,5895,4470,4322,4481,4412,4466,4574,4023,4404,4386,4606,5615,6060,4574,4339,4599,4487,4600,4691,4323,4645,4673,4715,6157,6291,4876,4689,4815,4813,4970,4964,4482,5089,4840,5173,6472,6719,5114,4984,5246,5295,5327,5417,4727,5290,5155,5369,6634,7128,5437,5279,5460,5283,5365,5734,5033,5616,5306,5477,6929,7133,5572,5471,5731,5368,5593,5610,5201,5781,5576,5889,7522,7537,6015,5688,6108,5813,6121,6089,5522,6049,5961,6379,8085,8214,6467,6069,6329,6282,6435],"South_Hub||Passenger_Car":[3896,3603,3796,3677,3927,3829,3854,4009,3893,7262,7074,7431,4142,3662,4154,3977,4125,4067,4278,4253,4153,7777,7364,7875,4365,3978,4566,4279,4562,4363,4521,4477,4322,8026,7963,8033,4608,4040,4404,4351,4580,4289,4672,4537,4371,8291,8126,8371,4735,4324,4675,4662,4694,4747,4824,4866,4699,8658,8643,8921,4941,4463,5103,4876,5158,4941,5185,5116,4995,9420,9531,9609,5431,4716,5279,5140,5359,5129,5463,5429,5270,9862,9536,9632,5716,5042,5633,5297,5486,5314,5485,5601,5484,10330,9655,10111,5636,5207,5793,5601,5889,5794,5786,6023,5740,11023,10469,10952,6119,5512,6091,5979,6399,6172,6328,6464,6092,11409,11346,11601],"West_Hub||Agricultural":[156,140,2149,2044,158,162,163,158,2195,2239,168,161,172,130,2319,2218,173,166,201,172,2323,2402,173,210,170,173,2543,2416,208,173,200,190,2423,2508,171,196,176,148,2476,2468,190,191,201,183,2428,2586,180,189,205,188,2591,2637,211,204,215,196,2633,2691,214,204,211,179,2856,2726,202,203,212,203,2811,2909,245,220,228,219,2946,2898,229,208,232,227,2953,3063,237,236,256,230,3144,2999,240,222,236,258,3086,3228,219,236,223,234,3234,3134,256,257,262,268,3194,3426,248,254,232,236,3416,3358,268,273,268,265,3433,3559,270,275],"West_Hub||Commercial_Truck":[3085,2887,3048,2939,3147,3945,4013,3190,3114,3216,3137,3328,3256,2914,3329,3162,3315,4231,4451,3399,3310,3452,3248,3506,3490,3190,3616,3400,3650,4530,4686,3552,3459,3596,3514,3583,3646,3238,3542,3516,3649,4471,4846,3653,3511,3658,3610,3676,3758,3499,3711,3728,3739,4930,5027,3884,3722,3831,3840,3967,3938,3565,4054,3861,4132,5109,5397,4090,3974,4192,4214,4246,4338,3768,4241,4148,4312,5345,5683,4359,4198,4368,4250,4275,4556,4018,4477,4253,4401,5533,5676,4447,4392,4590,4255,4478,4509,4147,4617,4454,4683,6003,6070,4808,4536,4875,4660,4897,4890,4403,4839,4791,5092,6464,6573,5183,4896,5060,5042,5135],"West_Hub||Passenger_Car":[5322,4973,5227,5080,5446,5252,5332,5495,5382,10039,9788,10233,5667,5037,5761,5467,5715,5613,5927,5884,5713,10692,10143,10917,6001,5455,6273,5895,6292,6043,6217,6115,5977,11089,10945,11035,6278,5524,6051,6031,6320,5938,6446,6297,6046,11379,11173,11493,6503,5969,6400,6444,6478,6498,6642,6670,6474,11942,11923,12317,6808,6147,6973,6655,7078,6785,7096,7032,6849,12949,13103,13212,7454,6496,7318,7165,7372,7035,7527,7490,7255,13588,13143,13299,7872,6928,7681,7304,7522,7338,7520,7661,7567,14137,13302,13881,7742,7181,7960,7649,8126,7935,7982,8217,7852,15166,14412,15077,8357,7560,8354,8220,8792,8531,8703,8892,8415,15658,15652,15942]},"forecasts":{"prophet":{"East_Hub||Agricultural":[1081,1165,5868,5733,1287,1005,1037,1285,5864,6140,1338,1107],"East_Hub||Commercial_Truck":[3480,3229,3556,3440,3609,4199,4405,3653,3598,3734,3570,3840],"East_Hub||Passenger_Car":[6319,5538,6227,6076,6298,6064,6380,6516,6542,9913,9819,10070],"North_Hub||Agricultural":[385,460,2280,2224,498,394,394,509,2259,2382,495,420],"North_Hub||Commercial_Truck":[4035,3610,3978,3821,4084,4721,4953,4180,4006,4202,4025,4231],"North_Hub||Passenger_Car":[13036,11127,12669,12442,12892,12420,13160,13087,13055,20058,19711,20200],"South_Hub||Agricultural":[330,383,1985,1911,433,332,354,424,1942,2033,423,363],"South_Hub||Commercial_Truck":[6535,6072,6640,6465,6918,8022,8277,6950,6633,6950,6675,6944],"South_Hub||Passenger_Car":[7212,6406,7142,6914,7218,7095,7416,7419,7455,11447,11339,11682],"West_Hub||Agricultural":[491,587,2956,2853,636,524,543,650,2896,3050,650,549],"West_Hub||Commercial_Truck":[5327,4770,5393,5153,5404,6452,6595,5672,5459,5701,5388,5734],"West_Hub||Passenger_Car":[10036,8817,10076,9725,10075,9768,10072,10211,10203,15753,15549,16155]},"rf":{"East_Hub||Agricultural":[523,464,6847,6734,538,496,561,568,7108,7113,533,558],"East_Hub||Commercial_Truck":[3273,2933,3300,3168,3301,4211,4325,3471,3316,3411,3414,3501],"East_Hub||Passenger_Car":[5305,4800,5371,5198,5398,5274,5572,5592,5271,10019,9651,10368],"North_Hub||Agricultural":[203,164,2638,2637,204,169,167,189,2687,2815,238,250],"North_Hub||Commercial_Truck":[3738,3322,3665,3625,3658,4734,4874,3794,3613,3902,3751,3860],"North_Hub||Passenger_Car":[10774,9686,10681,10625,10983,10490,11061,11015,10584,20429,19694,20300],"South_Hub||Agricultural":[149,124,2313,2226,173,142,187,150,2261,2346,189,222],"South_Hub||Commercial_Truck":[6112,5491,6340,6005,6110,8108,8328,6541,6148,6539,6316,6631],"South_Hub||Passenger_Car":[6043,5738,6189,6133,6202,6022,6311,6454,6242,11440,11168,11567],"West_Hub||Agricultural":[227,249,3462,3388,270,273,297,284,3535,3556,285,285],"West_Hub||Commercial_Truck":[4813,4509,4823,4798,4954,6363,6831,5160,4982,5183,5032,5182],"West_Hub||Passenger_Car":[8285,7579,8422,8303,8738,8490,8634,8758,8374,15821,15461,16385]},"xgb":{"East_Hub||Agricultural":[521,492,6836,6715,539,521,562,551,6966,7202,568,576],"East_Hub||Commercial_Truck":[3198,2972,3243,3191,3292,4249,4447,3352,3332,3435,3265,3439],"East_Hub||Passenger_Car":[5237,4883,5315,5271,5412,5346,5625,5522,5516,10177,9715,10130],"North_Hub||Agricultural":[197,199,2641,2597,223,205,228,227,2669,2819,218,220],"North_Hub||Commercial_Truck":[3580,3376,3635,3593,3712,4784,5022,3760,3740,3887,3691,3887],"North_Hub||Passenger_Car":[10510,9794,10644,10533,10826,10759,11219,11057,10915,20396,19414,20252],"South_Hub||Agricultural":[148,146,2289,2276,164,182,198,171,2353,2454,169,193],"South_Hub||Commercial_Truck":[5971,5598,6060,6004,6194,7956,8311,6343,6231,6429,6147,6441],"South_Hub||Passenger_Car":[6011,5593,6076,6021,6169,6128,6422,6344,6254,11616,11071,11586],"West_Hub||Agricultural":[247,257,3363,3341,282,279,306,272,3448,3588,274,287],"West_Hub||Commercial_Truck":[4780,4476,4849,4807,4962,6417,6652,5031,5008,5199,4921,5143],"West_Hub||Passenger_Car":[8266,7691,8348,8264,8548,8452,8854,8694,8618,16069,15223,15890]}}};
+
+const ACTUAL_2026 = {
+  "East_Hub||Agricultural":[545,530,7301,7183,579,554,583,565,7341,7569,555,581],
+  "East_Hub||Commercial_Truck":[3432,3169,3435,3391,3505,4470,4667,3531,3456,3561,3411,3541],
+  "East_Hub||Passenger_Car":[5604,5187,5632,5611,5747,5668,5903,5770,5691,10600,10041,10458],
+  "North_Hub||Agricultural":[224,210,2854,2795,215,213,221,225,2833,2943,214,223],
+  "North_Hub||Commercial_Truck":[3822,3591,3876,3805,3931,5038,5280,3965,3885,4014,3808,4017],
+  "North_Hub||Passenger_Car":[11247,10449,11341,11123,11418,11321,11769,11581,11405,21250,20143,20925],
+  "South_Hub||Agricultural":[173,167,2419,2381,192,174,175,167,2427,2516,179,184],
+  "South_Hub||Commercial_Truck":[6381,5968,6470,6400,6546,8405,8793,6590,6517,6696,6361,6672],
+  "South_Hub||Passenger_Car":[6411,5969,6494,6400,6514,6445,6710,6606,6521,12096,11484,11978],
+  "West_Hub||Agricultural":[281,266,3592,3579,276,267,287,273,3644,3771,262,289],
+  "West_Hub||Commercial_Truck":[5140,4738,5170,5109,5264,6769,6979,5274,5195,5366,5085,5331],
+  "West_Hub||Passenger_Car":[8837,8198,8889,8744,9003,8909,9307,9082,8950,16733,15798,16451]
+};
+
+const FORECASTS_2026 = {
+  prophet:{
+    "East_Hub||Agricultural":[1020,1197,5884,5763,1287,1036,1098,1285,5881,6128,1276,1093],
+    "East_Hub||Commercial_Truck":[3481,3229,3513,3462,3608,4265,4449,3675,3575,3712,3548,3709],
+    "East_Hub||Passenger_Car":[6235,5666,6185,6117,6298,6234,6506,6431,6500,9995,9777,10028],
+    "North_Hub||Agricultural":[385,460,2280,2224,492,394,406,497,2277,2376,484,408],
+    "North_Hub||Commercial_Truck":[3911,3637,3953,3896,4059,4794,5002,4130,4032,4177,4000,4181],
+    "North_Hub||Passenger_Car":[12533,11379,12417,12274,12640,12504,13076,12918,13056,20057,19627,20117],
+    "South_Hub||Agricultural":[329,389,1954,1916,425,341,359,424,1952,2043,412,358],
+    "South_Hub||Commercial_Truck":[6535,6072,6598,6506,6796,8021,8358,6909,6715,6991,6674,6985],
+    "South_Hub||Passenger_Car":[7163,6505,7093,7010,7218,7141,7463,7371,7455,11446,11193,11489],
+    "West_Hub||Agricultural":[499,596,2933,2877,644,516,553,634,2928,3058,633,541],
+    "West_Hub||Commercial_Truck":[5228,4869,5294,5219,5437,6420,6694,5540,5393,5602,5355,5602],
+    "West_Hub||Passenger_Car":[9838,8948,9746,9657,9944,9833,10271,10147,10269,15755,15416,15823]
+  },
+  rf:{
+    "East_Hub||Agricultural":[516,476,6866,6722,524,517,572,539,7023,7246,546,570],
+    "East_Hub||Commercial_Truck":[3195,2983,3261,3192,3294,4220,4418,3377,3332,3432,3272,3450],
+    "East_Hub||Passenger_Car":[5247,4895,5293,5278,5432,5354,5636,5512,5448,10200,9716,10123],
+    "North_Hub||Agricultural":[203,175,2651,2603,211,203,202,214,2691,2811,186,217],
+    "North_Hub||Commercial_Truck":[3588,3379,3639,3594,3699,4790,5018,3743,3749,3884,3714,3864],
+    "North_Hub||Passenger_Car":[10514,9797,10639,10551,10836,10764,11219,11050,10890,20456,19439,20256],
+    "South_Hub||Agricultural":[152,143,2259,2239,182,172,191,180,2309,2420,174,198],
+    "South_Hub||Commercial_Truck":[5994,5628,6059,6048,6175,7998,8343,6351,6242,6472,6137,6436],
+    "South_Hub||Passenger_Car":[6027,5589,6078,6028,6165,6122,6409,6344,6264,11690,11104,11588],
+    "West_Hub||Agricultural":[223,231,3388,3368,262,263,271,273,3504,3620,255,272],
+    "West_Hub||Commercial_Truck":[4792,4485,4840,4817,4946,6420,6637,5026,5019,5184,4927,5141],
+    "West_Hub||Passenger_Car":[8270,7695,8336,8240,8533,8476,8850,8678,8573,16121,15258,15911]
+  },
+  xgb:{
+    "East_Hub||Agricultural":[521,492,6836,6715,539,521,562,551,6966,7202,568,576],
+    "East_Hub||Commercial_Truck":[3198,2972,3243,3191,3292,4249,4447,3352,3332,3435,3265,3439],
+    "East_Hub||Passenger_Car":[5237,4883,5315,5271,5412,5346,5625,5522,5516,10177,9715,10130],
+    "North_Hub||Agricultural":[197,199,2641,2597,223,205,228,227,2669,2819,218,220],
+    "North_Hub||Commercial_Truck":[3580,3376,3635,3593,3712,4784,5022,3760,3740,3887,3691,3887],
+    "North_Hub||Passenger_Car":[10510,9794,10644,10533,10826,10759,11219,11057,10915,20396,19414,20252],
+    "South_Hub||Agricultural":[148,146,2289,2276,164,182,198,171,2353,2454,169,193],
+    "South_Hub||Commercial_Truck":[5971,5598,6060,6004,6194,7956,8311,6343,6231,6429,6147,6441],
+    "South_Hub||Passenger_Car":[6011,5593,6076,6021,6169,6128,6422,6344,6254,11616,11071,11586],
+    "West_Hub||Agricultural":[247,257,3363,3341,282,279,306,272,3448,3588,274,287],
+    "West_Hub||Commercial_Truck":[4780,4476,4849,4807,4962,6417,6652,5031,5008,5199,4921,5143],
+    "West_Hub||Passenger_Car":[8266,7691,8348,8264,8548,8452,8854,8694,8618,16069,15223,15890]
+  }
+};
+
+let selZone = 'ALL', selTyre = 'ALL';
+const modelActive = {prophet: true, rf: true, xgb: true};
+let splitZone = 'ALL';
+
+function getKeys(zone, tyre) {
+  const z = zone === 'ALL' ? DATA.zones : [zone];
+  const t = tyre === 'ALL' ? DATA.tyres : [tyre];
+  return z.flatMap(zi => t.map(ti => `${zi}||${ti}`));
+}
+
+function sumArrays(keys, src) {
+  if (!keys.length) return [];
+  const len = src[keys[0]].length;
+  const out = new Array(len).fill(0);
+  for (const k of keys) if (src[k]) for (let i = 0; i < len; i++) out[i] += src[k][i];
+  return out;
+}
+
+function fmt(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(2)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1)+'K';
+  return Math.round(n).toLocaleString();
+}
+
+function getHistData(zone, tyre) {
+  return sumArrays(getKeys(zone, tyre), DATA.hist);
+}
+
+function getForeData(zone, tyre, model) {
+  return sumArrays(getKeys(zone, tyre), FORECASTS_2026[model]);
+}
+
+function getActual2026Data(zone, tyre) {
+  return sumArrays(getKeys(zone, tyre), ACTUAL_2026);
+}
+
+let trendChart, annualChart, forecastChart, splitChart;
+
+function destroyAll() {
+  [trendChart, annualChart, forecastChart, splitChart].forEach(c => { if(c) c.destroy(); });
+}
+
+function buildAll() {
+  destroyAll();
+  const hist = getHistData(selZone, selTyre);
+  const actual2026 = getActual2026Data(selZone, selTyre);
+  const fprophet = getForeData(selZone, selTyre, 'prophet');
+  const frf = getForeData(selZone, selTyre, 'rf');
+  const fxgb = getForeData(selZone, selTyre, 'xgb');
+
+  const yr2025 = hist.slice(108,120).reduce((a,b)=>a+b,0);
+  const yr2026Actual = actual2026.reduce((a,b)=>a+b,0);
+  const yoy = yr2025 > 0 ? ((yr2026Actual-yr2025)/yr2025*100).toFixed(1) : 0;
+  document.getElementById('m-actual').textContent = fmt(yr2026Actual);
+  document.getElementById('m-yoy').textContent = (yoy>=0?'+':'')+yoy+'% vs 2025';
+  document.getElementById('m-yoy').className = 'mc-badge '+(yoy>=0?'badge-up':'badge-dn');
+  document.getElementById('m-prophet').textContent = fmt(fprophet.reduce((a,b)=>a+b,0));
+  document.getElementById('m-rf').textContent = fmt(frf.reduce((a,b)=>a+b,0));
+  document.getElementById('m-xgb').textContent = fmt(fxgb.reduce((a,b)=>a+b,0));
+
+  const totalHist = hist.reduce((a,b)=>a+b,0);
+  document.getElementById('stat-total').textContent = fmt(totalHist);
+  let bestYr=0, bestVal=0;
+  for(let y=0;y<10;y++){const s=hist.slice(y*12,(y+1)*12).reduce((a,b)=>a+b,0);if(s>bestVal){bestVal=s;bestYr=2016+y;}}
+  document.getElementById('stat-best').textContent = bestYr + ' ('+fmt(bestVal)+')';
+  const avg2025 = yr2025/12;
+  document.getElementById('stat-avg').textContent = fmt(avg2025);
+
+  const zLabel = selZone==='ALL' ? 'All Zones' : selZone.replace('_',' ');
+  const tLabel = selTyre==='ALL' ? 'All Types' : selTyre.replace('_',' ');
+  document.getElementById('page-title').textContent = zLabel+' · '+tLabel;
+
+  buildTrendChart(hist, actual2026, fprophet, frf, fxgb);
+  buildAnnualChart(hist, actual2026);
+  buildForecastChart(actual2026, fprophet, frf, fxgb);
+  buildSplitChart(splitZone);
+}
+
+function buildTrendChart(hist, actual, fp, fr, fx) {
+  const allMonths = [...DATA.hist_months, ...DATA.fore_months];
+  const labels = allMonths.map((m,i) => {
+    if (i % 12 === 0) return m.slice(0,4);
+    if (i === DATA.hist_months.length) return '2026▶';
+    return '';
+  });
+
+  const histFull = [...hist, ...new Array(12).fill(null)];
+  const actualFull = [...new Array(120).fill(null), ...actual];
+  const prophetFull = [...new Array(120).fill(null), ...fp];
+  const rfFull = [...new Array(120).fill(null), ...fr];
+  const xgbFull = [...new Array(120).fill(null), ...fx];
+
+  const ds = [
+    {label:'Historical',data:histFull,borderColor:'#7f8fad',backgroundColor:'rgba(127,143,173,0.08)',borderWidth:1.5,pointRadius:0,fill:true,tension:0.3,order:5},
+    {label:'2026 Actual',data:actualFull,borderColor:'#EF9F27',borderWidth:2.5,pointRadius:1.5,tension:0.3,order:0},
+  ];
+  if(modelActive.prophet) ds.push({label:'Prophet',data:prophetFull,borderColor:'#1D9E75',borderWidth:2,pointRadius:0,tension:0.3,borderDash:[],order:1});
+  if(modelActive.rf) ds.push({label:'Random Forest',data:rfFull,borderColor:'#378ADD',borderWidth:2,pointRadius:0,tension:0.3,borderDash:[5,3],order:2});
+  if(modelActive.xgb) ds.push({label:'XGBoost',data:xgbFull,borderColor:'#D85A30',borderWidth:2,pointRadius:0,tension:0.3,borderDash:[2,2],order:3});
+
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type:'line',
+    data:{labels, datasets: ds},
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:400},
+      interaction:{intersect:false, mode:'index'},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#1e2230',borderColor:'#3a4260',borderWidth:1,
+          titleColor:'#9aa3bf',bodyColor:'#e8eaf2',padding:10,
+          callbacks:{
+            title: ctx => allMonths[ctx[0].dataIndex] || '',
+            label: ctx => {
+              const v = ctx.raw;
+              if(v===null) return null;
+              return ' '+ctx.dataset.label+': '+Math.round(v).toLocaleString();
+            }
+          }
+        },
+        annotation:{}
+      },
+      scales:{
+        x:{
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#6b748f',font:{size:11},autoSkip:false,maxRotation:0,
+            callback:(v,i)=>labels[i]||''
+          }
+        },
+        y:{
+          grid:{color:'rgba(255,255,255,0.06)'},
+          ticks:{color:'#6b748f',font:{size:11},callback:v=>fmt(v)},
+          beginAtZero:false
+        }
+      }
+    }
+  });
+
+  const plugin = {
+    id:'splitLine',
+    afterDraw(chart) {
+      const {ctx, scales:{x,y}} = chart;
+      const xPos = x.getPixelForValue(120);
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([4,4]);
+      ctx.strokeStyle = 'rgba(239,159,39,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.moveTo(xPos, y.top);
+      ctx.lineTo(xPos, y.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '10px DM Mono, monospace';
+      ctx.fillStyle = '#EF9F27';
+      ctx.fillText('FORECAST →', xPos+6, y.top+14);
+      ctx.restore();
+    }
+  };
+  Chart.register(plugin);
+  trendChart.update();
+}
+
+function buildAnnualChart(hist, actual) {
+  const years = Array.from({length:10},(_,i)=>2016+i);
+  const histAnnual = years.map((_,i)=>hist.slice(i*12,(i+1)*12).reduce((a,b)=>a+b,0));
+  const actual2026 = actual.reduce((a,b)=>a+b,0);
+  const labels = [...years.map(String), '2026'];
+  const colors = [...years.map(_=>'#5F8AB0'), '#EF9F27'];
+  const borderColors = [...years.map(_=>'#378ADD'), '#BA7517'];
+
+  annualChart = new Chart(document.getElementById('annualChart'), {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        label:'Annual Sales',
+        data:[...histAnnual, actual2026],
+        backgroundColor: colors,
+        borderColor: borderColors,
+        borderWidth:1,
+        borderRadius:3
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#1e2230',borderColor:'#3a4260',borderWidth:1,
+          titleColor:'#9aa3bf',bodyColor:'#e8eaf2',padding:10,
+          callbacks:{label:ctx=>' '+Math.round(ctx.raw).toLocaleString()}
+        }
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#6b748f',font:{size:11}}},
+        y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#6b748f',font:{size:11},callback:v=>fmt(v)}}
+      }
+    }
+  });
+}
+
+function buildForecastChart(actual, fp, fr, fx) {
+  const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const ds = [
+    {label:'Actual',data:actual,backgroundColor:'rgba(239,159,39,0.75)',borderColor:'#EF9F27',borderWidth:1,borderRadius:2}
+  ];
+  if(modelActive.prophet) ds.push({label:'Prophet',data:fp,backgroundColor:'rgba(29,158,117,0.7)',borderColor:'#1D9E75',borderWidth:1,borderRadius:2});
+  if(modelActive.rf) ds.push({label:'Random Forest',data:fr,backgroundColor:'rgba(55,138,221,0.7)',borderColor:'#378ADD',borderWidth:1,borderRadius:2});
+  if(modelActive.xgb) ds.push({label:'XGBoost',data:fx,backgroundColor:'rgba(216,90,48,0.7)',borderColor:'#D85A30',borderWidth:1,borderRadius:2});
+
+  forecastChart = new Chart(document.getElementById('forecastChart'), {
+    type:'bar',
+    data:{labels, datasets: ds},
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'#1e2230',borderColor:'#3a4260',borderWidth:1,
+          titleColor:'#9aa3bf',bodyColor:'#e8eaf2',padding:10,
+          callbacks:{label:ctx=>' '+ctx.dataset.label+': '+Math.round(ctx.raw).toLocaleString()}
+        }
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#6b748f',font:{size:10}}},
+        y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#6b748f',font:{size:11},callback:v=>fmt(v)}}
+      }
+    }
+  });
+}
+
+function buildSplitChart(zone) {
+  const zones = zone==='ALL' ? DATA.zones : [zone];
+  const ds2025 = [], dsActual2026 = [], dsForecast2026 = [];
+
+  DATA.tyres.forEach(t => {
+    const keys = zones.map(z=>`${z}||${t}`);
+    const v2025 = sumArrays(keys, DATA.hist).slice(108,120).reduce((a,b)=>a+b,0);
+    const actual2026 = sumArrays(keys, ACTUAL_2026).reduce((a,b)=>a+b,0);
+    const fp = sumArrays(keys, FORECASTS_2026.prophet);
+    const fr = sumArrays(keys, FORECASTS_2026.rf);
+    const fx = sumArrays(keys, FORECASTS_2026.xgb);
+    const v2026 = Math.round((fp.reduce((a,b)=>a+b,0)+fr.reduce((a,b)=>a+b,0)+fx.reduce((a,b)=>a+b,0))/3);
+    ds2025.push(v2025);
+    dsActual2026.push(actual2026);
+    dsForecast2026.push(v2026);
+  });
+
+  const labels = ['Agricultural','Commercial Truck','Passenger Car'];
+
+  splitChart = new Chart(document.getElementById('splitChart'), {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[
+        {label:'2025 Actual',data:ds2025,backgroundColor:'rgba(127,143,173,0.6)',borderColor:'#7f8fad',borderWidth:1,borderRadius:3},
+        {label:'2026 Actual',data:dsActual2026,backgroundColor:'rgba(239,159,39,0.72)',borderColor:'#EF9F27',borderWidth:1,borderRadius:3},
+        {label:'2026 Forecast (avg)',data:dsForecast2026,backgroundColor:'rgba(29,158,117,0.68)',borderColor:'#1D9E75',borderWidth:1,borderRadius:3}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{
+        legend:{display:true,labels:{color:'#9aa3bf',font:{size:11},boxWidth:10,padding:16}},
+        tooltip:{
+          backgroundColor:'#1e2230',borderColor:'#3a4260',borderWidth:1,
+          titleColor:'#9aa3bf',bodyColor:'#e8eaf2',padding:10,
+          callbacks:{label:ctx=>' '+ctx.dataset.label+': '+Math.round(ctx.raw).toLocaleString()}
+        }
+      },
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#6b748f',font:{size:11}}},
+        y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#6b748f',font:{size:11},callback:v=>fmt(v)}}
+      }
+    }
+  });
+}
+
+document.getElementById('zone-pills').addEventListener('click', e => {
+  const btn = e.target.closest('[data-zone]');
+  if (!btn) return;
+  selZone = btn.dataset.zone;
+  document.querySelectorAll('[data-zone]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildAll();
+});
+
+document.getElementById('tyre-pills').addEventListener('click', e => {
+  const btn = e.target.closest('[data-tyre]');
+  if (!btn) return;
+  selTyre = btn.dataset.tyre;
+  document.querySelectorAll('[data-tyre]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildAll();
+});
+
+document.querySelectorAll('.model-row').forEach(row => {
+  row.addEventListener('click', () => {
+    const m = row.dataset.model;
+    modelActive[m] = !modelActive[m];
+    const chk = document.getElementById('chk-'+m);
+    chk.className = 'model-check' + (modelActive[m]?' on':'');
+    buildAll();
+  });
+});
+
+document.getElementById('zone-select-breakdown').addEventListener('change', e => {
+  splitZone = e.target.value;
+  if(splitChart) splitChart.destroy();
+  buildSplitChart(splitZone);
+});
+
+buildAll();
+</script>
+</body>
+</html>
