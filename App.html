@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>MRF Tyre Demand Intelligence Dashboard</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
@@ -93,7 +93,8 @@
   .forecast-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);animation:pulse 2s infinite}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
 
-  canvas{display:block}
+  canvas{display:block;max-width:100%}
+  .charts-unavailable .chart-panel{display:none}
 
   select{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:5px 10px;border-radius:5px;font-size:12px;font-family:'DM Sans',sans-serif;cursor:pointer}
   select:focus{outline:none;border-color:var(--amber)}
@@ -114,6 +115,27 @@
   .eval-table tr.best td{color:var(--text)}
   .rank-badge{display:inline-block;background:rgba(29,158,117,0.14);color:#5DCAA5;border:1px solid rgba(29,158,117,0.25);border-radius:999px;padding:2px 8px;font-size:10px;margin-left:6px}
   .method-note{font-size:11px;color:var(--text3);margin-top:10px;line-height:1.45}
+  .main,.chart-panel,.info-card,.two-col > *{min-width:0}
+  .info-card{overflow-x:auto}
+  .panel-header,.topbar{flex-wrap:wrap;gap:10px}
+  @media(max-width:1100px){
+    .metrics-row,.zone-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .two-col,.info-grid{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:760px){
+    .shell{grid-template-columns:minmax(0,1fr)}
+    .sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:0}
+    .sidebar > *{min-width:0;overflow-wrap:anywhere}
+    .logo-block,.sidebar-stats{grid-column:1/-1}
+    .sidebar-stats{display:flex;flex-wrap:wrap;gap:12px}
+    .topbar,.content,.chart-panel,.info-card{padding:14px}
+    .metrics-row > *,.facts-grid > *{min-width:0;overflow-wrap:anywhere}
+    .eval-table th,.eval-table td{padding:8px 4px}
+    select{max-width:100%}
+  }
+  @media(max-width:420px){
+    .metrics-row,.facts-grid{grid-template-columns:minmax(0,1fr)}
+  }
 </style>
 </head>
 <body>
@@ -196,6 +218,7 @@
     </div>
 
     <div class="content">
+      <p id="chart-status" class="info-sub" role="status" hidden>Charts could not load. Check your connection and reload. Totals and filters still work.</p>
       <div class="metrics-row">
         <div class="metric-card c-amber">
           <div class="mc-label">2026 Actual Sales</div>
@@ -491,6 +514,10 @@ function buildAll() {
   const tLabel = selTyre==='ALL' ? 'All Types' : selTyre.replace('_',' ');
   document.getElementById('page-title').textContent = zLabel+' · '+tLabel;
 
+  const unavailable = typeof Chart === 'undefined';
+  document.body.classList.toggle('charts-unavailable', unavailable);
+  document.getElementById('chart-status').hidden = !unavailable;
+  if (unavailable) return;
   buildTrendChart(hist, actual2026, fprophet, frf, fxgb);
   buildAnnualChart(hist, actual2026);
   buildForecastChart(actual2026, fprophet, frf, fxgb);
@@ -560,6 +587,7 @@ function buildTrendChart(hist, actual, fp, fr, fx) {
   const plugin = {
     id:'splitLine',
     afterDraw(chart) {
+      if (chart.canvas.id !== 'trendChart') return;
       const {ctx, scales:{x,y}} = chart;
       const xPos = x.getPixelForValue(120);
       ctx.save();
@@ -728,10 +756,10 @@ document.querySelectorAll('.model-row').forEach(row => {
 document.getElementById('zone-select-breakdown').addEventListener('change', e => {
   splitZone = e.target.value;
   if(splitChart) splitChart.destroy();
-  buildSplitChart(splitZone);
+  if (typeof Chart !== "undefined") buildSplitChart(splitZone);
 });
 
-buildAll();
+document.addEventListener('DOMContentLoaded', buildAll);
 </script>
 </body>
 </html>
